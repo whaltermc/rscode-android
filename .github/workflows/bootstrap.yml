@@ -20,10 +20,10 @@ jobs:
       - name: Download and unpack source archive
         run: |
           mkdir -p .ci-archive
-          for i in 1 2 3 4; do
-            curl -fsSL -o ".ci-archive/part-$i.b64" "https://raw.githubusercontent.com/whaltermc/rscode-android/bootstrap/.ci/archive-$i.b64"
+          for i in $(seq -w 0 80); do
+            curl -fsSL -o ".ci-archive/line-$i" "https://raw.githubusercontent.com/whaltermc/rscode-android/bootstrap/.ci/lines/$i"
           done
-          cat .ci-archive/part-*.b64 | base64 -d > .ci-archive/source.tar.xz
+          cat .ci-archive/line-* | base64 -d > .ci-archive/source.tar.xz
           echo "f42df88353d7563d85c2248c60782b298f1e8c89af79a53553112abbc969bf7b  .ci-archive/source.tar.xz" | sha256sum -c -
           tar -xJf .ci-archive/source.tar.xz
           rm -rf .ci-archive
