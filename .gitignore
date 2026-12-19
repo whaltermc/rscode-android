@@ -1,0 +1,22 @@
+*.iml
+.gradle/
+.kotlin/
+/local.properties
+/.idea/
+.DS_Store
+/build/
+/app/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# Local Android build tools and the upstream reference checkout
+/.toolchain/
+/.toolchain-downloads/
+/.android-sdk/
+/repo/
+/*.log
