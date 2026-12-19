@@ -18,7 +18,7 @@ jobs:
   build:
     name: Test and build debug APK
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -29,11 +29,32 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Set up Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android
+          rustc --version
+          cargo --version
+
+      - name: Install cargo-ndk
+        run: |
+          curl -sSL -o /tmp/cargo-ndk.tgz https://github.com/bbqsrc/cargo-ndk/releases/download/v4.1.2/cargo-ndk-x86_64-unknown-linux-gnu-v4.1.2.tgz
+          tar xzf /tmp/cargo-ndk.tgz -C /tmp
+          sudo cp /tmp/cargo-ndk-x86_64-unknown-linux-gnu-v4.1.2/cargo-ndk* /usr/local/bin/
+          cargo ndk --version
+
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
       - name: Install Android SDK packages
-        run: sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+        run: sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "platform-tools" "ndk;27.2.12479018"
+
+      - name: Point cargo-ndk at the NDK
+        run: echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/27.2.12479018" >> "$GITHUB_ENV"
+
+      - name: Run Rust core tests
+        run: cargo test --manifest-path rust/rscode-core/Cargo.toml
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -43,6 +64,15 @@ jobs:
 
       - name: Build debug APK
         run: ./gradlew --no-daemon --stacktrace :app:assembleDebug
+
+      - name: Verify Rust library is inside the APK
+        run: |
+          unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -E 'lib/(arm64-v8a|armeabi-v7a|x86_64|x86)/librscode_core\.so'
+          count=$(unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -c 'librscode_core\.so' || true)
+          if [ "$count" -ne 4 ]; then
+            echo "Expected 4 librscode_core.so entries, found $count"
+            exit 1
+          fi
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
