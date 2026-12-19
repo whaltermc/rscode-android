@@ -1,0 +1,76 @@
+name: Bootstrap source
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import-source:
+    name: Import source tree from bootstrap branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Download and unpack source archive
+        run: |
+          mkdir -p .ci-archive
+          for i in 1 2 3 4; do
+            curl -fsSL -o ".ci-archive/part-$i.b64" "https://raw.githubusercontent.com/whaltermc/rscode-android/bootstrap/.ci/archive-$i.b64"
+          done
+          cat .ci-archive/part-*.b64 | base64 -d > .ci-archive/source.tar.xz
+          echo "f42df88353d7563d85c2248c60782b298f1e8c89af79a53553112abbc969bf7b  .ci-archive/source.tar.xz" | sha256sum -c -
+          tar -xJf .ci-archive/source.tar.xz
+          rm -rf .ci-archive
+          rm -f .github/workflows/bootstrap.yml
+          chmod +x gradlew
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Generate Gradle wrapper files
+        run: gradle --no-daemon wrapper --gradle-version 8.9 --distribution-type bin
+
+      - name: Run tests and render screenshots
+        run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest
+
+      - name: Commit source, wrapper and screenshots to main
+        run: |
+          git config user.name "whaltermc"
+          git config user.email "154499206+whaltermc@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nothing to commit"
+          else
+            git commit -F - <<'EOF'
+          Import RSCode Android source, Gradle wrapper and screenshots
+
+          🤖 Generated with Freebuff
+          Co-Authored-By: Freebuff <noreply@freebuff.com>
+          EOF
+            git push origin HEAD:main
+          fi
+
+      - name: Delete bootstrap branch
+        run: git push origin --delete bootstrap
