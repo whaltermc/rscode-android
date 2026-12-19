@@ -95,6 +95,7 @@ fun CommandPaletteContent(
     vm: AppViewModel,
     onRun: (WorkspaceCommand) -> Unit,
     modifier: Modifier = Modifier,
+    showHeader: Boolean = true,
     onClose: (() -> Unit)? = null
 ) {
     var query by rememberSaveable { mutableStateOf("") }
@@ -107,23 +108,25 @@ fun CommandPaletteContent(
     }
 
     Column(modifier = modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 18.dp, top = 12.dp, end = 6.dp, bottom = 2.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(text = "Commands", style = MaterialTheme.typography.titleLarge)
-                Text(
-                    text = "Run an action without leaving the keyboard",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            if (onClose != null) {
-                IconButton(onClick = onClose) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Close commands")
+        if (showHeader) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 18.dp, top = 12.dp, end = 6.dp, bottom = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(text = "Commands", style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        text = "Run an action without leaving the keyboard",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (onClose != null) {
+                    IconButton(onClick = onClose) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Close commands")
+                    }
                 }
             }
         }

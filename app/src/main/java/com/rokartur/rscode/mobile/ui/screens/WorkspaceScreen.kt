@@ -2,7 +2,9 @@ package com.rokartur.rscode.mobile.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,26 +20,29 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CreateNewFolder
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.ExitToApp
 import androidx.compose.material.icons.rounded.FindInPage
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.NoteAdd
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
@@ -46,21 +51,14 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.VerticalDivider
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,18 +67,21 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.rokartur.rscode.mobile.data.OpenTab
+import com.rokartur.rscode.mobile.editor.RustCore
 import com.rokartur.rscode.mobile.ui.AppViewModel
 import com.rokartur.rscode.mobile.ui.components.BrandMark
 import com.rokartur.rscode.mobile.ui.components.CodeEditor
 import com.rokartur.rscode.mobile.ui.components.CommandPaletteContent
-import com.rokartur.rscode.mobile.ui.components.ConfirmDialog
 import com.rokartur.rscode.mobile.ui.components.ConsoleContent
 import com.rokartur.rscode.mobile.ui.components.EditorSymbolBar
 import com.rokartur.rscode.mobile.ui.components.FileExplorerContent
@@ -94,8 +95,17 @@ private const val TOOL_FILES = "files"
 private const val TOOL_SEARCH = "search"
 private const val TOOL_CONSOLE = "console"
 private const val TOOL_COMMANDS = "commands"
+private const val TOOL_SETTINGS = "settings"
 
-@OptIn(ExperimentalMaterial3Api::class)
+private fun toolTitle(tool: String): String = when (tool) {
+    TOOL_FILES -> "Explorer"
+    TOOL_SEARCH -> "Search"
+    TOOL_CONSOLE -> "Console"
+    TOOL_COMMANDS -> "Commands"
+    TOOL_SETTINGS -> "Settings"
+    else -> ""
+}
+
 @Composable
 fun WorkspaceScreen(
     vm: AppViewModel,
@@ -117,7 +127,6 @@ fun WorkspaceScreen(
     var showNewFolderDialog by remember { mutableStateOf(false) }
     var showProjectInfo by remember { mutableStateOf(false) }
     var overflowOpen by remember { mutableStateOf(false) }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     fun attemptCloseProject() {
         if (vm.anyDirty) showExitDialog = true else vm.closeProject()
@@ -128,359 +137,168 @@ fun WorkspaceScreen(
         if (tab.isDirty) tabPendingClose = path else vm.closeTab(path)
     }
 
+    fun toggleTool(tool: String) {
+        activeTool = if (activeTool == tool) null else tool
+    }
+
     fun runCommand(command: WorkspaceCommand) {
         when (command) {
-            WorkspaceCommand.SAVE_ALL -> {
-                vm.saveAll()
-                activeTool = null
-            }
-
-            WorkspaceCommand.FIND_REPLACE -> {
-                activeTool = null
-                showFindSheet = true
-            }
-
+            WorkspaceCommand.SAVE_ALL -> vm.saveAll()
+            WorkspaceCommand.FIND_REPLACE -> showFindSheet = true
             WorkspaceCommand.GO_TO_FILE -> activeTool = TOOL_FILES
             WorkspaceCommand.SEARCH_PROJECT -> activeTool = TOOL_SEARCH
-            WorkspaceCommand.NEW_FILE -> {
-                activeTool = null
-                showNewFileDialog = true
-            }
-
-            WorkspaceCommand.NEW_FOLDER -> {
-                activeTool = null
-                showNewFolderDialog = true
-            }
-
-            WorkspaceCommand.TOGGLE_WORD_WRAP -> {
-                vm.toggleWordWrap()
-                activeTool = null
-            }
-
-            WorkspaceCommand.INCREASE_FONT -> {
-                vm.adjustFontSize(1)
-                activeTool = null
-            }
-
-            WorkspaceCommand.DECREASE_FONT -> {
-                vm.adjustFontSize(-1)
-                activeTool = null
-            }
-
-            WorkspaceCommand.TOGGLE_THEME -> {
-                vm.toggleTheme()
-                activeTool = null
-            }
-
-            WorkspaceCommand.TOGGLE_LINE_NUMBERS -> {
-                vm.toggleLineNumbers()
-                activeTool = null
-            }
-
-            WorkspaceCommand.UNDO -> {
-                vm.undo()
-                activeTool = null
-            }
-
-            WorkspaceCommand.REDO -> {
-                vm.redo()
-                activeTool = null
-            }
-
-            WorkspaceCommand.DUPLICATE_LINE -> {
-                vm.duplicateLine()
-                activeTool = null
-            }
-
-            WorkspaceCommand.TOGGLE_COMMENT -> {
-                vm.toggleComment()
-                activeTool = null
-            }
-
-            WorkspaceCommand.CLOSE_TAB -> {
-                activeTool = null
-                vm.activeTabPath?.let { requestCloseTab(it) }
-            }
-
+            WorkspaceCommand.NEW_FILE -> showNewFileDialog = true
+            WorkspaceCommand.NEW_FOLDER -> showNewFolderDialog = true
+            WorkspaceCommand.TOGGLE_WORD_WRAP -> vm.toggleWordWrap()
+            WorkspaceCommand.INCREASE_FONT -> vm.adjustFontSize(1)
+            WorkspaceCommand.DECREASE_FONT -> vm.adjustFontSize(-1)
+            WorkspaceCommand.TOGGLE_THEME -> vm.toggleTheme()
+            WorkspaceCommand.TOGGLE_LINE_NUMBERS -> vm.toggleLineNumbers()
+            WorkspaceCommand.UNDO -> vm.undo()
+            WorkspaceCommand.REDO -> vm.redo()
+            WorkspaceCommand.DUPLICATE_LINE -> vm.duplicateLine()
+            WorkspaceCommand.TOGGLE_COMMENT -> vm.toggleComment()
+            WorkspaceCommand.CLOSE_TAB -> vm.activeTabPath?.let { requestCloseTab(it) }
             WorkspaceCommand.CONSOLE -> activeTool = TOOL_CONSOLE
-            WorkspaceCommand.REFRESH_FILES -> {
-                vm.refreshProject()
-                activeTool = null
-            }
-
-            WorkspaceCommand.CLOSE_PROJECT -> {
-                activeTool = null
-                attemptCloseProject()
-            }
+            WorkspaceCommand.REFRESH_FILES -> vm.refreshProject()
+            WorkspaceCommand.CLOSE_PROJECT -> attemptCloseProject()
         }
     }
 
     BackHandler {
-        attemptCloseProject()
+        when {
+            showFindSheet -> showFindSheet = false
+            !isWide && activeTool != null -> activeTool = null
+            else -> attemptCloseProject()
+        }
     }
 
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        topBar = {
-            TopAppBar(
-                navigationIcon = {
-                    IconButton(onClick = { attemptCloseProject() }) {
-                        Icon(Icons.Rounded.ArrowBack, contentDescription = "Back to projects")
-                    }
-                },
-                title = {
-                    Column {
-                        Text(
-                            text = project.name,
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = when {
-                                activeTab == null -> "No file open"
-                                activeTab.isDirty -> "${activeTab.name} · Edited"
-                                else -> activeTab.name
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                },
-                actions = {
-                    IconButton(onClick = {
-                        activeTool = if (isWide && activeTool == TOOL_FILES) null else TOOL_FILES
-                    }) {
-                        Icon(Icons.Rounded.FolderOpen, contentDescription = "Files")
-                    }
-                    IconButton(onClick = { vm.saveAll() }) {
-                        BadgedBox(
-                            badge = {
-                                if (dirtyCount > 0) {
-                                    Badge(
-                                        containerColor = MaterialTheme.colorScheme.primary,
-                                        contentColor = MaterialTheme.colorScheme.onPrimary
-                                    ) {
-                                        Text(dirtyCount.toString())
-                                    }
-                                }
-                            }
-                        ) {
-                            Icon(Icons.Rounded.Save, contentDescription = "Save all changes")
-                        }
-                    }
-                    Box {
-                        IconButton(onClick = { overflowOpen = true }) {
-                            Icon(Icons.Rounded.MoreVert, contentDescription = "More actions")
-                        }
-                        DropdownMenu(expanded = overflowOpen, onDismissRequest = { overflowOpen = false }) {
-                            DropdownMenuItem(
-                                text = { Text("Save all") },
-                                leadingIcon = { Icon(Icons.Rounded.Save, contentDescription = null) },
-                                onClick = {
-                                    overflowOpen = false
-                                    vm.saveAll()
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Find and replace") },
-                                leadingIcon = { Icon(Icons.Rounded.FindInPage, contentDescription = null) },
-                                onClick = {
-                                    overflowOpen = false
-                                    showFindSheet = true
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Search in project") },
-                                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                                onClick = {
-                                    overflowOpen = false
-                                    activeTool = TOOL_SEARCH
-                                }
-                            )
-                            HorizontalDivider()
-                            DropdownMenuItem(
-                                text = { Text("New file") },
-                                leadingIcon = { Icon(Icons.Rounded.NoteAdd, contentDescription = null) },
-                                onClick = {
-                                    overflowOpen = false
-                                    showNewFileDialog = true
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("New folder") },
-                                leadingIcon = { Icon(Icons.Rounded.CreateNewFolder, contentDescription = null) },
-                                onClick = {
-                                    overflowOpen = false
-                                    showNewFolderDialog = true
-                                }
-                            )
-                            HorizontalDivider()
-                            DropdownMenuItem(
-                                text = { Text("Console") },
-                                leadingIcon = { Icon(Icons.Rounded.Terminal, contentDescription = null) },
-                                onClick = {
-                                    overflowOpen = false
-                                    activeTool = TOOL_CONSOLE
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Commands") },
-                                leadingIcon = { Icon(Icons.Rounded.Bolt, contentDescription = null) },
-                                onClick = {
-                                    overflowOpen = false
-                                    activeTool = TOOL_COMMANDS
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Refresh files") },
-                                leadingIcon = { Icon(Icons.Rounded.Refresh, contentDescription = null) },
-                                onClick = {
-                                    overflowOpen = false
-                                    vm.refreshProject()
-                                }
-                            )
-                            HorizontalDivider()
-                            DropdownMenuItem(
-                                text = { Text("Project info") },
-                                leadingIcon = { Icon(Icons.Rounded.Info, contentDescription = null) },
-                                onClick = {
-                                    overflowOpen = false
-                                    showProjectInfo = true
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Close project") },
-                                leadingIcon = { Icon(Icons.Rounded.ExitToApp, contentDescription = null) },
-                                onClick = {
-                                    overflowOpen = false
-                                    attemptCloseProject()
-                                }
-                            )
-                        }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+    ) {
+        WorkspaceTitleBar(
+            vm = vm,
+            projectName = project.name,
+            activeTab = activeTab,
+            dirtyCount = dirtyCount,
+            darkTheme = darkTheme,
+            isWide = isWide,
+            overflowOpen = overflowOpen,
+            onOverflowOpenChange = { overflowOpen = it },
+            onBack = { attemptCloseProject() },
+            onSave = { vm.saveAll() },
+            onFind = { showFindSheet = true },
+            onOpenFiles = { activeTool = TOOL_FILES },
+            onNewFile = { showNewFileDialog = true },
+            onNewFolder = { showNewFolderDialog = true },
+            onSearchProject = { activeTool = TOOL_SEARCH },
+            onConsole = { activeTool = TOOL_CONSOLE },
+            onCommands = { activeTool = TOOL_COMMANDS },
+            onSettings = { activeTool = TOOL_SETTINGS },
+            onRefresh = { vm.refreshProject() },
+            onProjectInfo = { showProjectInfo = true },
+            onCloseProject = { attemptCloseProject() }
+        )
+
+        if (isWide) {
+            Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                ActivityBar(
+                    activeTool = activeTool,
+                    darkTheme = darkTheme,
+                    onToolClick = { toggleTool(it) },
+                    onToggleTheme = { vm.toggleTheme() }
                 )
-            )
-        },
-        bottomBar = {
-            if (!imeVisible) {
-                WorkspaceStatusBar(vm = vm, activeTab = activeTab)
-            }
-        }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(top = innerPadding.calculateTopPadding(), bottom = innerPadding.calculateBottomPadding())
-                .imePadding()
-        ) {
-            if (isWide) {
-                Row(modifier = Modifier.fillMaxSize()) {
-                    if (activeTool != null) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            modifier = Modifier
-                                .width(344.dp)
-                                .fillMaxHeight()
-                        ) {
-                            WideToolPanel(
-                                tool = activeTool.orEmpty(),
-                                vm = vm,
-                                onClose = { activeTool = null },
-                                onRunCommand = { runCommand(it) },
-                                onOpenResult = { path, line, column -> vm.openFileAt(path, line, column) }
-                            )
-                        }
-                        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
-                    }
-                    EditorArea(
+                if (activeTool != null) {
+                    SidebarPanel(
+                        tool = activeTool.orEmpty(),
                         vm = vm,
-                        activeTab = activeTab,
-                        darkTheme = darkTheme,
-                        imeVisible = imeVisible,
-                        onOpenFiles = { activeTool = TOOL_FILES },
+                        onClose = null,
                         onNewFile = { showNewFileDialog = true },
-                        onFind = { showFindSheet = true },
-                        onCloseTab = { requestCloseTab(it) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
+                        onRunCommand = { runCommand(it) },
+                        onOpenResult = { path, line, column -> vm.openFileAt(path, line, column) },
+                        modifier = Modifier.width(308.dp).fillMaxHeight()
                     )
+                    VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
-            } else {
                 EditorArea(
                     vm = vm,
                     activeTab = activeTab,
                     darkTheme = darkTheme,
                     imeVisible = imeVisible,
-                    onOpenFiles = { activeTool = TOOL_FILES },
+                    showOpenFiles = { activeTool = TOOL_FILES },
                     onNewFile = { showNewFileDialog = true },
                     onFind = { showFindSheet = true },
                     onCloseTab = { requestCloseTab(it) },
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.weight(1f).fillMaxHeight()
                 )
+            }
+        } else {
+            Row(modifier = Modifier.weight(1f).fillMaxWidth().imePadding()) {
+                ActivityBar(
+                    activeTool = activeTool,
+                    darkTheme = darkTheme,
+                    onToolClick = { toggleTool(it) },
+                    onToggleTheme = { vm.toggleTheme() }
+                )
+                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    EditorArea(
+                        vm = vm,
+                        activeTab = activeTab,
+                        darkTheme = darkTheme,
+                        imeVisible = imeVisible,
+                        showOpenFiles = { activeTool = TOOL_FILES },
+                        onNewFile = { showNewFileDialog = true },
+                        onFind = { showFindSheet = true },
+                        onCloseTab = { requestCloseTab(it) },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    if (activeTool != null) {
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .background(Color.Black.copy(alpha = 0.45f))
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) { activeTool = null }
+                        )
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            shadowElevation = 8.dp,
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .fillMaxWidth(0.88f)
+                                .widthIn(max = 348.dp)
+                                .align(Alignment.CenterStart)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) {}
+                        ) {
+                            SidebarPanel(
+                                tool = activeTool.orEmpty(),
+                                vm = vm,
+                                onClose = { activeTool = null },
+                                onNewFile = { showNewFileDialog = true },
+                                onRunCommand = { runCommand(it) },
+                                onOpenResult = { path, line, column ->
+                                    activeTool = null
+                                    vm.openFileAt(path, line, column)
+                                },
+                                closeOnFileSelected = true,
+                                onFileSelected = { activeTool = null },
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                    }
+                }
             }
         }
-    }
 
-    if (!isWide && activeTool != null) {
-        ModalBottomSheet(
-            onDismissRequest = { activeTool = null },
-            sheetState = sheetState,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        ) {
-            when (activeTool) {
-                TOOL_FILES -> FileExplorerContent(
-                    vm = vm,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .fillMaxHeight(0.82f)
-                        .navigationBarsPadding()
-                        .imePadding(),
-                    onFileSelected = { activeTool = null },
-                    onClose = { activeTool = null }
-                )
-
-                TOOL_SEARCH -> WorkspaceSearchContent(
-                    vm = vm,
-                    onOpenResult = { path, line, column ->
-                        activeTool = null
-                        vm.openFileAt(path, line, column)
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .fillMaxHeight(0.86f)
-                        .navigationBarsPadding()
-                        .imePadding(),
-                    onClose = { activeTool = null }
-                )
-
-                TOOL_CONSOLE -> ConsoleContent(
-                    vm = vm,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .fillMaxHeight(0.72f)
-                        .navigationBarsPadding(),
-                    onClose = { activeTool = null }
-                )
-
-                TOOL_COMMANDS -> CommandPaletteContent(
-                    vm = vm,
-                    onRun = { runCommand(it) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .fillMaxHeight(0.82f)
-                        .navigationBarsPadding()
-                        .imePadding(),
-                    onClose = { activeTool = null }
-                )
-            }
+        if (!imeVisible) {
+            WorkspaceStatusBar(vm = vm, activeTab = activeTab, onOpenConsole = { activeTool = TOOL_CONSOLE })
         }
     }
 
@@ -532,9 +350,14 @@ fun WorkspaceScreen(
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    Text(
+                        text = "Editing engine: " + (RustCore.versionName?.let { "Rust core ($it)" } ?: "Kotlin fallback (native library not loaded)"),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     if (project.sample) {
                         Text(
-                            text = "This is the built-in sample tour.",
+                            text = "This is the built-in Rust sample tour.",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -621,39 +444,394 @@ fun WorkspaceScreen(
 }
 
 @Composable
-private fun WideToolPanel(
+private fun WorkspaceTitleBar(
+    vm: AppViewModel,
+    projectName: String,
+    activeTab: OpenTab?,
+    dirtyCount: Int,
+    darkTheme: Boolean,
+    isWide: Boolean,
+    overflowOpen: Boolean,
+    onOverflowOpenChange: (Boolean) -> Unit,
+    onBack: () -> Unit,
+    onSave: () -> Unit,
+    onFind: () -> Unit,
+    onOpenFiles: () -> Unit,
+    onNewFile: () -> Unit,
+    onNewFolder: () -> Unit,
+    onSearchProject: () -> Unit,
+    onConsole: () -> Unit,
+    onCommands: () -> Unit,
+    onSettings: () -> Unit,
+    onRefresh: () -> Unit,
+    onProjectInfo: () -> Unit,
+    onCloseProject: () -> Unit
+) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .height(38.dp)
+                .padding(start = 2.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack, modifier = Modifier.size(36.dp)) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "Back to projects",
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            if (isWide) {
+                Box(
+                    modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Surface(
+                        onClick = onCommands,
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        shape = MaterialTheme.shapes.extraLarge,
+                        modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth().height(24.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Search,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "$projectName  ·  ${activeTab?.name ?: "No file open"}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    BrandMark(size = 16.dp)
+                    Spacer(Modifier.width(7.dp))
+                    Text(
+                        text = projectName,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            IconButton(onClick = onSave, modifier = Modifier.size(36.dp)) {
+                BadgedBox(
+                    badge = {
+                        if (dirtyCount > 0) {
+                            Badge(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            ) {
+                                Text(dirtyCount.toString())
+                            }
+                        }
+                    }
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Save,
+                        contentDescription = "Save all changes",
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+            Box {
+                IconButton(onClick = { onOverflowOpenChange(true) }, modifier = Modifier.size(36.dp)) {
+                    Icon(
+                        imageVector = Icons.Rounded.MoreVert,
+                        contentDescription = "More actions",
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                DropdownMenu(expanded = overflowOpen, onDismissRequest = { onOverflowOpenChange(false) }) {
+                    DropdownMenuItem(
+                        text = { Text("Save all") },
+                        leadingIcon = { Icon(Icons.Rounded.Save, contentDescription = null) },
+                        onClick = {
+                            onOverflowOpenChange(false)
+                            onSave()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Find and replace") },
+                        leadingIcon = { Icon(Icons.Rounded.FindInPage, contentDescription = null) },
+                        onClick = {
+                            onOverflowOpenChange(false)
+                            onFind()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Search in project") },
+                        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                        onClick = {
+                            onOverflowOpenChange(false)
+                            onSearchProject()
+                        }
+                    )
+                    HorizontalDivider()
+                    DropdownMenuItem(
+                        text = { Text("New file") },
+                        leadingIcon = { Icon(Icons.Rounded.NoteAdd, contentDescription = null) },
+                        onClick = {
+                            onOverflowOpenChange(false)
+                            onNewFile()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("New folder") },
+                        leadingIcon = { Icon(Icons.Rounded.CreateNewFolder, contentDescription = null) },
+                        onClick = {
+                            onOverflowOpenChange(false)
+                            onNewFolder()
+                        }
+                    )
+                    HorizontalDivider()
+                    DropdownMenuItem(
+                        text = { Text("Explorer") },
+                        leadingIcon = { Icon(Icons.Rounded.FolderOpen, contentDescription = null) },
+                        onClick = {
+                            onOverflowOpenChange(false)
+                            onOpenFiles()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Console") },
+                        leadingIcon = { Icon(Icons.Rounded.Terminal, contentDescription = null) },
+                        onClick = {
+                            onOverflowOpenChange(false)
+                            onConsole()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Command palette") },
+                        leadingIcon = { Icon(Icons.Rounded.Bolt, contentDescription = null) },
+                        onClick = {
+                            onOverflowOpenChange(false)
+                            onCommands()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Settings") },
+                        leadingIcon = { Icon(Icons.Rounded.Settings, contentDescription = null) },
+                        onClick = {
+                            onOverflowOpenChange(false)
+                            onSettings()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Refresh files") },
+                        leadingIcon = { Icon(Icons.Rounded.Refresh, contentDescription = null) },
+                        onClick = {
+                            onOverflowOpenChange(false)
+                            onRefresh()
+                        }
+                    )
+                    HorizontalDivider()
+                    DropdownMenuItem(
+                        text = { Text("Project info") },
+                        leadingIcon = { Icon(Icons.Rounded.Info, contentDescription = null) },
+                        onClick = {
+                            onOverflowOpenChange(false)
+                            onProjectInfo()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Close project") },
+                        leadingIcon = { Icon(Icons.Rounded.ExitToApp, contentDescription = null) },
+                        onClick = {
+                            onOverflowOpenChange(false)
+                            onCloseProject()
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActivityBar(
+    activeTool: String?,
+    darkTheme: Boolean,
+    onToolClick: (String) -> Unit,
+    onToggleTheme: () -> Unit
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        modifier = Modifier.fillMaxHeight().width(48.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxHeight().fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            ActivityBarItem(
+                icon = Icons.Rounded.FolderOpen,
+                label = "Explorer",
+                selected = activeTool == TOOL_FILES,
+                onClick = { onToolClick(TOOL_FILES) }
+            )
+            ActivityBarItem(
+                icon = Icons.Rounded.Search,
+                label = "Search",
+                selected = activeTool == TOOL_SEARCH,
+                onClick = { onToolClick(TOOL_SEARCH) }
+            )
+            ActivityBarItem(
+                icon = Icons.Rounded.Terminal,
+                label = "Console",
+                selected = activeTool == TOOL_CONSOLE,
+                onClick = { onToolClick(TOOL_CONSOLE) }
+            )
+            ActivityBarItem(
+                icon = Icons.Rounded.Bolt,
+                label = "Commands",
+                selected = activeTool == TOOL_COMMANDS,
+                onClick = { onToolClick(TOOL_COMMANDS) }
+            )
+            Spacer(Modifier.weight(1f))
+            ActivityBarItem(
+                icon = if (darkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                label = "Switch theme",
+                selected = false,
+                onClick = onToggleTheme
+            )
+            ActivityBarItem(
+                icon = Icons.Rounded.Settings,
+                label = "Settings",
+                selected = activeTool == TOOL_SETTINGS,
+                onClick = { onToolClick(TOOL_SETTINGS) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun ActivityBarItem(
+    icon: ImageVector,
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        if (selected) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .width(2.dp)
+                    .height(30.dp)
+                    .background(MaterialTheme.colorScheme.primary)
+            )
+        }
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = if (selected) {
+                MaterialTheme.colorScheme.onSecondaryContainer
+            } else {
+                MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.65f)
+            },
+            modifier = Modifier.size(23.dp)
+        )
+    }
+}
+
+@Composable
+private fun SidebarPanel(
     tool: String,
     vm: AppViewModel,
-    onClose: () -> Unit,
+    onClose: (() -> Unit)?,
+    onNewFile: () -> Unit,
     onRunCommand: (WorkspaceCommand) -> Unit,
-    onOpenResult: (String, Int, Int) -> Unit
+    onOpenResult: (String, Int, Int) -> Unit,
+    modifier: Modifier = Modifier,
+    closeOnFileSelected: Boolean = false,
+    onFileSelected: (() -> Unit)? = null
 ) {
-    when (tool) {
-        TOOL_FILES -> FileExplorerContent(
-            vm = vm,
-            modifier = Modifier.fillMaxSize(),
-            onClose = onClose
-        )
+    Column(
+        modifier = modifier
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(36.dp)
+                .padding(start = 14.dp, end = 2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = toolTitle(tool).uppercase(),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 1.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
+            if (onClose != null) {
+                IconButton(onClick = onClose, modifier = Modifier.size(36.dp)) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "Close panel",
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+        }
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            when (tool) {
+                TOOL_FILES -> FileExplorerContent(
+                    vm = vm,
+                    modifier = Modifier.fillMaxSize(),
+                    showHeader = false,
+                    onFileSelected = if (closeOnFileSelected) onFileSelected else null
+                )
 
-        TOOL_SEARCH -> WorkspaceSearchContent(
-            vm = vm,
-            onOpenResult = onOpenResult,
-            modifier = Modifier.fillMaxSize(),
-            onClose = onClose
-        )
+                TOOL_SEARCH -> WorkspaceSearchContent(
+                    vm = vm,
+                    onOpenResult = onOpenResult,
+                    modifier = Modifier.fillMaxSize(),
+                    showHeader = false
+                )
 
-        TOOL_CONSOLE -> ConsoleContent(
-            vm = vm,
-            modifier = Modifier.fillMaxSize(),
-            onClose = onClose
-        )
+                TOOL_CONSOLE -> ConsoleContent(
+                    vm = vm,
+                    modifier = Modifier.fillMaxSize(),
+                    showHeader = false
+                )
 
-        TOOL_COMMANDS -> CommandPaletteContent(
-            vm = vm,
-            onRun = onRunCommand,
-            modifier = Modifier.fillMaxSize(),
-            onClose = onClose
-        )
+                TOOL_COMMANDS -> CommandPaletteContent(
+                    vm = vm,
+                    onRun = onRunCommand,
+                    modifier = Modifier.fillMaxSize(),
+                    showHeader = false
+                )
+
+                TOOL_SETTINGS -> SettingsScreen(vm = vm, modifier = Modifier.fillMaxSize())
+            }
+        }
     }
 }
 
@@ -663,20 +841,22 @@ private fun EditorArea(
     activeTab: OpenTab?,
     darkTheme: Boolean,
     imeVisible: Boolean,
-    onOpenFiles: () -> Unit,
+    showOpenFiles: () -> Unit,
     onNewFile: () -> Unit,
     onFind: () -> Unit,
     onCloseTab: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(modifier = modifier) {
+    Column(
+        modifier = modifier.background(MaterialTheme.colorScheme.surfaceContainerLowest)
+    ) {
         if (vm.tabs.isNotEmpty()) {
             EditorTabStrip(
                 tabs = vm.tabs,
                 activePath = vm.activeTabPath,
                 onSelect = { vm.selectTab(it) },
                 onClose = onCloseTab,
-                onAdd = onOpenFiles
+                onAdd = showOpenFiles
             )
         }
         Box(
@@ -690,7 +870,7 @@ private fun EditorArea(
                         modifier = Modifier.align(Alignment.Center),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        CircularProgressIndicator()
+                        CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.height(12.dp))
                         Text(
                             text = "Opening project…",
@@ -702,7 +882,7 @@ private fun EditorArea(
 
                 activeTab == null -> {
                     EmptyEditorState(
-                        onOpenFiles = onOpenFiles,
+                        onOpenFiles = showOpenFiles,
                         onNewFile = onNewFile,
                         modifier = Modifier.fillMaxSize()
                     )
@@ -749,28 +929,33 @@ private fun EditorTabStrip(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                .height(36.dp)
+                .horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             tabs.forEach { tab ->
                 val selected = tab.path == activePath
                 val visual = fileVisual(tab.name)
-                Surface(
-                    onClick = { onSelect(tab.path) },
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (selected) MaterialTheme.colorScheme.surfaceContainerHighest else Color.Transparent,
-                    contentColor = if (selected) {
-                        MaterialTheme.colorScheme.onSurface
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    tonalElevation = if (selected) 1.dp else 0.dp
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .background(
+                            if (selected) MaterialTheme.colorScheme.surfaceContainerLowest else Color.Transparent
+                        )
+                        .clickable { onSelect(tab.path) }
                 ) {
+                    if (selected) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(MaterialTheme.colorScheme.primary)
+                        )
+                    }
                     Row(
                         modifier = Modifier
-                            .height(38.dp)
+                            .fillMaxHeight()
                             .padding(start = 10.dp, end = 2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -778,55 +963,50 @@ private fun EditorTabStrip(
                             imageVector = visual.icon,
                             contentDescription = null,
                             tint = visual.tint,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(14.dp)
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
                             text = tab.name,
                             style = MaterialTheme.typography.labelLarge,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.onSurface
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.widthIn(max = 132.dp)
+                            modifier = Modifier.widthIn(max = 140.dp)
                         )
                         if (tab.isDirty) {
-                            Spacer(Modifier.width(6.dp))
+                            Spacer(Modifier.width(5.dp))
                             Box(
                                 modifier = Modifier
                                     .size(7.dp)
-                                    .background(MaterialTheme.colorScheme.primary, CircleShape)
+                                    .background(MaterialTheme.colorScheme.onSurface, CircleShape)
                             )
-                            Spacer(Modifier.width(2.dp))
-                        } else {
-                            Spacer(Modifier.width(2.dp))
                         }
                         IconButton(
                             onClick = { onClose(tab.path) },
-                            modifier = Modifier.size(32.dp)
+                            modifier = Modifier.size(28.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Close,
                                 contentDescription = "Close ${tab.name}",
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(14.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
                 }
             }
-            Surface(
-                onClick = onAdd,
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(36.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = "Open file",
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
+            IconButton(onClick = onAdd, modifier = Modifier.size(34.dp)) {
+                Icon(
+                    imageVector = Icons.Rounded.Add,
+                    contentDescription = "Open file",
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
@@ -845,26 +1025,36 @@ private fun EmptyEditorState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        BrandMark(size = 64.dp)
-        Spacer(Modifier.height(18.dp))
-        Text(text = "No file open", style = MaterialTheme.typography.titleLarge)
+        BrandMark(size = 56.dp, modifier = Modifier.alpha(0.9f))
+        Spacer(Modifier.height(16.dp))
+        Text(
+            text = "RSCode",
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+        )
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "Pick a file from the explorer or create a new one. Your tabs come back when you reopen this project.",
+            text = "No file open",
             style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = "Pick a file in Explorer or create a new one. Tabs come back when you reopen this project.",
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )
-        Spacer(Modifier.height(20.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(onClick = onOpenFiles) {
-                Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.height(18.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onOpenFiles, modifier = Modifier.height(40.dp)) {
+                Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
                 Text("Open file")
             }
-            OutlinedButton(onClick = onNewFile) {
-                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
+            TextButton(onClick = onNewFile, modifier = Modifier.height(40.dp)) {
+                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
                 Text("New file")
             }
         }
@@ -874,35 +1064,43 @@ private fun EmptyEditorState(
 @Composable
 private fun WorkspaceStatusBar(
     vm: AppViewModel,
-    activeTab: OpenTab?
+    activeTab: OpenTab?,
+    onOpenConsole: () -> Unit
 ) {
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+        color = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(30.dp)
-                .padding(horizontal = 14.dp),
+                .navigationBarsPadding()
+                .height(24.dp)
+                .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .clickable(onClick = onOpenConsole),
+                contentAlignment = Alignment.Center
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.Bolt,
+                        contentDescription = null,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = if (RustCore.available) "Rust core" else "Kotlin fallback",
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1
+                    )
+                }
+            }
+            Spacer(Modifier.weight(1f))
             if (activeTab != null) {
-                val visual = fileVisual(activeTab.name)
-                Icon(
-                    imageVector = visual.icon,
-                    contentDescription = null,
-                    tint = visual.tint,
-                    modifier = Modifier.size(14.dp)
-                )
-                Spacer(Modifier.width(5.dp))
-                Text(
-                    text = activeTab.language.displayName,
-                    style = MaterialTheme.typography.labelSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
                 val (line, column) = activeTab.lineAndColumn()
                 Text(
                     text = "Ln $line, Col $column",
@@ -922,15 +1120,17 @@ private fun WorkspaceStatusBar(
                     style = MaterialTheme.typography.labelSmall,
                     maxLines = 1
                 )
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    text = activeTab.language.displayName,
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1
+                )
             } else {
                 Text(
                     text = "Ready",
                     style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.weight(1f)
-                )
-                Text(
-                    text = "RSCode for Android",
-                    style = MaterialTheme.typography.labelSmall
+                    maxLines = 1
                 )
             }
         }

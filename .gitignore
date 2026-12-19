@@ -20,3 +20,7 @@
 /.android-sdk/
 /repo/
 /*.log
+
+# Rust core build output and generated Android native libraries
+/rust/rscode-core/target/
+/app/src/main/jniLibs/

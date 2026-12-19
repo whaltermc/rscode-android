@@ -1,0 +1,20 @@
+[package]
+name = "rscode-core"
+version = "0.1.0"
+edition = "2021"
+description = "Native Rust core for RSCode for Android: editing engine and syntax tokenizer"
+license = "Apache-2.0"
+
+[lib]
+name = "rscode_core"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+fancy-regex = "0.14"
+jni = "0.21"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

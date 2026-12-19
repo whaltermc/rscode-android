@@ -54,6 +54,7 @@ private val quickConsoleCommands = listOf("ls", "tree", "stats", "help")
 fun ConsoleContent(
     vm: AppViewModel,
     modifier: Modifier = Modifier,
+    showHeader: Boolean = true,
     onClose: (() -> Unit)? = null
 ) {
     var input by rememberSaveable { mutableStateOf("") }
@@ -79,16 +80,25 @@ fun ConsoleContent(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 18.dp, top = 12.dp, end = 4.dp, bottom = 4.dp),
+                .padding(
+                    start = if (showHeader) 18.dp else 8.dp,
+                    top = if (showHeader) 12.dp else 4.dp,
+                    end = 4.dp,
+                    bottom = 4.dp
+                ),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(text = "Console", style = MaterialTheme.typography.titleLarge)
-                Text(
-                    text = "Built-in project commands · no shell process",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            if (showHeader) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(text = "Console", style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        text = "Built-in project commands · no shell process",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                Spacer(Modifier.weight(1f))
             }
             IconButton(onClick = { vm.clearConsole() }) {
                 Icon(Icons.Rounded.Delete, contentDescription = "Clear console")

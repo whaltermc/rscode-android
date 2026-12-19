@@ -52,6 +52,8 @@ object SyntaxTokenizer {
 
     fun tokenize(text: String, language: LanguageId): List<SyntaxToken> {
         if (text.isEmpty() || language == LanguageId.PLAIN_TEXT) return emptyList()
+        // Prefer the native Rust tokenizer. Returns null only when the .so is not loaded.
+        RustCore.tokenize(text, language)?.let { return it }
         val rules = cache.getOrPut(language) { rulesFor(language) }
         if (rules.isEmpty()) return emptyList()
 

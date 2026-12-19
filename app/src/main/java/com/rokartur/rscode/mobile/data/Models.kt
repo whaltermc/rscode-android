@@ -79,7 +79,7 @@ data class SearchFileResult(
 enum class ThemeMode(val label: String) { SYSTEM("System"), LIGHT("Light"), DARK("Dark") }
 
 data class AppSettings(
-    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val themeMode: ThemeMode = ThemeMode.DARK,
     val dynamicColor: Boolean = true,
     val fontSize: Int = 14,
     val tabSize: Int = 4,
@@ -94,9 +94,9 @@ enum class ProjectTemplate(
     val description: String,
     val badge: String
 ) {
-    EMPTY("Empty project", "A clean folder with a README", "MD"),
+    RUST("Rust CLI", "Cargo manifest and a Rust main file", "RS"),
     WEB("Web app", "HTML, CSS and JavaScript starter", "WEB"),
     PYTHON("Python script", "A small runnable Python program", "PY"),
-    RUST("Rust CLI", "Cargo manifest and a Rust main file", "RS"),
-    KOTLIN("Kotlin starter", "A tiny Kotlin/JVM console app", "KT")
+    KOTLIN("Kotlin starter", "A tiny Kotlin/JVM console app", "KT"),
+    EMPTY("Empty project", "A clean folder with a README", "MD")
 }

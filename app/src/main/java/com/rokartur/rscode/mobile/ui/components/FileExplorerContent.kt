@@ -68,6 +68,7 @@ fun FileExplorerContent(
     vm: AppViewModel,
     modifier: Modifier = Modifier,
     onFileSelected: (() -> Unit)? = null,
+    showHeader: Boolean = true,
     onClose: (() -> Unit)? = null
 ) {
     val project = vm.currentProject ?: return
@@ -107,18 +108,27 @@ fun FileExplorerContent(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 18.dp, top = 12.dp, end = 4.dp, bottom = 2.dp),
+                .padding(
+                    start = if (showHeader) 18.dp else 8.dp,
+                    top = if (showHeader) 12.dp else 2.dp,
+                    end = 4.dp,
+                    bottom = 2.dp
+                ),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(text = "Explorer", style = MaterialTheme.typography.titleLarge)
-                Text(
-                    text = "${project.name} · $fileCount files",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+            if (showHeader) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(text = "Explorer", style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        text = "${project.name} · $fileCount files",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            } else {
+                Spacer(Modifier.weight(1f))
             }
             IconButton(onClick = { dialog = ExplorerDialog.NewFile("") }) {
                 Icon(Icons.Rounded.NoteAdd, contentDescription = "New file")

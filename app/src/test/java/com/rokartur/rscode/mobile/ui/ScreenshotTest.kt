@@ -5,12 +5,13 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.rokartur.rscode.mobile.ui.screens.HomeScreen
-import com.rokartur.rscode.mobile.ui.screens.SearchScreen
 import com.rokartur.rscode.mobile.ui.screens.SettingsScreen
 import com.rokartur.rscode.mobile.ui.screens.WorkspaceScreen
 import com.rokartur.rscode.mobile.ui.theme.RscodeTheme
@@ -46,6 +47,18 @@ class PhoneScreenshotTest {
     }
 
     @Test
+    fun home_dark() {
+        val vm = viewModel()
+        composeRule.setContent {
+            RscodeTheme(darkTheme = true, dynamicColor = false) {
+                HomeScreen(vm = vm)
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage("screenshots/home_dark.png")
+    }
+
+    @Test
     fun home_light() {
         val vm = viewModel()
         composeRule.setContent {
@@ -58,21 +71,6 @@ class PhoneScreenshotTest {
     }
 
     @Test
-    fun workspace_light() {
-        val vm = viewModel()
-        composeRule.setContent {
-            RscodeTheme(darkTheme = false, dynamicColor = false) {
-                WorkspaceScreen(vm = vm, darkTheme = false, isWide = false)
-            }
-        }
-        openTourProject(vm)
-        composeRule.runOnUiThread { vm.openFile("src/main.rs") }
-        composeRule.waitForCondition { vm.activeTab?.path == "src/main.rs" }
-        composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage("screenshots/workspace_light.png")
-    }
-
-    @Test
     fun workspace_dark() {
         val vm = viewModel()
         composeRule.setContent {
@@ -81,32 +79,44 @@ class PhoneScreenshotTest {
             }
         }
         openTourProject(vm)
+        composeRule.runOnUiThread { vm.openFile("src/main.rs") }
+        composeRule.waitForCondition { vm.activeTab?.path == "src/main.rs" }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage("screenshots/workspace_dark.png")
+    }
+
+    @Test
+    fun workspace_light() {
+        val vm = viewModel()
+        composeRule.setContent {
+            RscodeTheme(darkTheme = false, dynamicColor = false) {
+                WorkspaceScreen(vm = vm, darkTheme = false, isWide = false)
+            }
+        }
+        openTourProject(vm)
         composeRule.runOnUiThread { vm.openFile("web/index.html") }
         composeRule.waitForCondition { vm.activeTab?.path == "web/index.html" }
         composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage("screenshots/workspace_dark.png")
+        composeRule.onRoot().captureRoboImage("screenshots/workspace_light.png")
     }
 
     @Test
     fun search_withResults() {
         val vm = viewModel()
         composeRule.setContent {
-            RscodeTheme(darkTheme = false, dynamicColor = false) {
-                SearchScreen(
-                    vm = vm,
-                    onGoToProjects = {},
-                    onOpenResult = { _, _, _ -> }
-                )
+            RscodeTheme(darkTheme = true, dynamicColor = false) {
+                WorkspaceScreen(vm = vm, darkTheme = true, isWide = false)
             }
         }
         openTourProject(vm)
+        composeRule.onNodeWithContentDescription("Search").performClick()
         composeRule.onNode(hasSetTextAction()).performTextInput("todo")
         composeRule.waitForCondition {
             composeRule.onAllNodesWithText("src/todo.rs", substring = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage("screenshots/search_light.png")
+        composeRule.onRoot().captureRoboImage("screenshots/search_dark.png")
     }
 
     @Test

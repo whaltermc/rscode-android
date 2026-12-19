@@ -14,9 +14,138 @@ data class ReplaceResult(
 )
 
 /**
- * Pure text editing operations used by the editor, find sheet and command palette.
+ * Text editing operations used by the editor, find sheet, workspace search and command palette.
+ *
+ * Every operation runs in the native Rust core when `librscode_core.so` is loaded.
+ * The Kotlin implementation below is only a fallback for builds without the native library.
  */
 object EditorEngine {
+
+    fun countMatches(text: String, query: String, matchCase: Boolean): Int {
+        if (query.isEmpty()) return 0
+        if (RustCore.available) return RustCore.countMatches(text, query, matchCase)
+        return KotlinFallback.countMatches(text, query, matchCase)
+    }
+
+    fun findFrom(text: String, query: String, from: Int, matchCase: Boolean): IntRange? {
+        if (query.isEmpty()) return null
+        if (RustCore.available) return RustCore.findFrom(text, query, from.coerceAtLeast(0), matchCase)
+        return KotlinFallback.findFrom(text, query, from, matchCase)
+    }
+
+    fun findNext(text: String, query: String, from: Int, matchCase: Boolean): IntRange? {
+        if (query.isEmpty()) return null
+        if (RustCore.available) {
+            val start = from.coerceIn(0, text.length)
+            RustCore.findFrom(text, query, start, matchCase)?.let { return it }
+            if (start > 0) {
+                RustCore.findFrom(text, query, 0, matchCase)?.let { wrapped ->
+                    if (wrapped.first < start) return wrapped
+                }
+            }
+            return null
+        }
+        return KotlinFallback.findNext(text, query, from, matchCase)
+    }
+
+    fun findPrevious(text: String, query: String, before: Int, matchCase: Boolean): IntRange? {
+        if (query.isEmpty() || text.isEmpty()) return null
+        if (RustCore.available) return RustCore.findPrevious(text, query, before, matchCase)
+        return KotlinFallback.findPrevious(text, query, before, matchCase)
+    }
+
+    fun replaceAll(text: String, query: String, replacement: String, matchCase: Boolean): Pair<String, Int> {
+        if (query.isEmpty()) return text to 0
+        if (RustCore.available) {
+            return RustCore.replaceAll(text, query, replacement, matchCase) ?: (text to 0)
+        }
+        return KotlinFallback.replaceAll(text, query, replacement, matchCase)
+    }
+
+    fun replaceNext(
+        text: String,
+        query: String,
+        replacement: String,
+        from: Int,
+        matchCase: Boolean
+    ): ReplaceResult? {
+        if (query.isEmpty()) return null
+        if (RustCore.available) return RustCore.replaceNext(text, query, replacement, from, matchCase)
+        return KotlinFallback.replaceNext(text, query, replacement, from, matchCase)
+    }
+
+    fun toggleLineComment(text: String, selectionStart: Int, selectionEnd: Int, comment: String?): EditResult {
+        if (comment.isNullOrEmpty()) return EditResult(text, selectionStart, selectionEnd, changed = false)
+        if (RustCore.available) {
+            RustCore.toggleLineComment(text, selectionStart, selectionEnd, comment)?.let { return it }
+        }
+        return KotlinFallback.toggleLineComment(text, selectionStart, selectionEnd, comment)
+    }
+
+    fun duplicateLines(text: String, selectionStart: Int, selectionEnd: Int): EditResult {
+        if (RustCore.available) {
+            RustCore.duplicateLines(text, selectionStart, selectionEnd)?.let { return it }
+        }
+        return KotlinFallback.duplicateLines(text, selectionStart, selectionEnd)
+    }
+
+    /**
+     * Applies touch-keyboard helpers to a single inserted character: auto-closing
+     * brackets, skipping over an existing closing bracket and keeping indentation
+     * on a new line inside a block.
+     */
+    fun applyTyping(
+        oldText: String,
+        newText: String,
+        selectionStart: Int,
+        selectionEnd: Int,
+        language: LanguageId,
+        tabSize: Int,
+        autoCloseBrackets: Boolean
+    ): EditResult {
+        if (RustCore.available) {
+            RustCore.applyTyping(
+                oldText, newText, selectionStart, selectionEnd,
+                language, tabSize, autoCloseBrackets
+            )?.let { return it }
+        }
+        return KotlinFallback.applyTyping(
+            oldText, newText, selectionStart, selectionEnd, language, tabSize, autoCloseBrackets
+        )
+    }
+
+    fun indentLines(
+        text: String,
+        selectionStart: Int,
+        selectionEnd: Int,
+        unit: String,
+        add: Boolean
+    ): EditResult {
+        if (RustCore.available) {
+            RustCore.indentLines(text, selectionStart, selectionEnd, unit, add)?.let { return it }
+        }
+        return KotlinFallback.indentLines(text, selectionStart, selectionEnd, unit, add)
+    }
+
+    fun lineIndentAt(text: String, offset: Int): String {
+        if (RustCore.available) {
+            RustCore.lineIndentAt(text, offset)?.let { return it }
+        }
+        return KotlinFallback.lineIndentAt(text, offset)
+    }
+}
+
+/** Pure Kotlin fallback. Used only when the native Rust library is not available. */
+private object KotlinFallback {
+
+    fun findFrom(text: String, query: String, from: Int, matchCase: Boolean): IntRange? {
+        if (query.isEmpty()) return null
+        val start = from.coerceIn(0, text.length)
+        if (start > text.length - query.length) return null
+        val index = text.indexOf(query, start, ignoreCase = !matchCase)
+        if (index < 0) return null
+        return index until (index + query.length)
+    }
 
     fun countMatches(text: String, query: String, matchCase: Boolean): Int {
         if (query.isEmpty()) return 0
@@ -125,11 +254,6 @@ object EditorEngine {
         return EditResult(newText, start + delta, end + delta)
     }
 
-    /**
-     * Applies touch-keyboard helpers to a single inserted character: auto-closing
-     * brackets, skipping over an existing closing bracket and keeping indentation
-     * on a new line inside a block.
-     */
     fun applyTyping(
         oldText: String,
         newText: String,
@@ -144,8 +268,6 @@ object EditorEngine {
         val raw = EditResult(newText, start, end, changed = newText != oldText)
         if (start != end || newText.length != oldText.length + 1) return raw
 
-        // A single character was inserted. The cursor tells where it landed,
-        // which stays correct even when the typed character matches its neighbour.
         val insertedAt = start - 1
         if (insertedAt < 0 || insertedAt >= newText.length) return raw
         if (!newText.regionMatches(0, oldText, 0, insertedAt)) return raw
@@ -171,7 +293,7 @@ object EditorEngine {
         if (inserted == '\n' && language != LanguageId.MARKDOWN) {
             val indent = lineIndentAt(oldText, insertedAt)
             val previous = oldText.getOrNull(insertedAt - 1)
-            val extra = if (previous != null && previous in "{[(:") " ".repeat(tabSize.coerceAtLeast(1)) else ""
+            val extra = if (previous != null && previous in "{[(:" ) " ".repeat(tabSize.coerceAtLeast(1)) else ""
             if (indent.isNotEmpty() || extra.isNotEmpty()) {
                 val updated = newText.substring(0, insertedAt + 1) + indent + extra + newText.substring(insertedAt + 1)
                 val cursor = insertedAt + 1 + indent.length + extra.length
@@ -192,7 +314,8 @@ object EditorEngine {
         val end = selectionEnd.coerceIn(start, text.length)
         val lineStart = lineStart(text, start)
         val blockEnd = blockEndIncludingLine(text, start, end)
-        val lines = text.substring(lineStart, blockEnd).split("\n")
+        val block = text.substring(lineStart, blockEnd)
+        val lines = block.split("\n")
         val newLines = lines.map { line ->
             if (line.isBlank()) {
                 line
@@ -213,7 +336,7 @@ object EditorEngine {
             text = text.replaceRange(lineStart, blockEnd, newBlock),
             selectionStart = lineStart,
             selectionEnd = lineStart + newBlock.length,
-            changed = newBlock != text.substring(lineStart, blockEnd)
+            changed = newBlock != block
         )
     }
 

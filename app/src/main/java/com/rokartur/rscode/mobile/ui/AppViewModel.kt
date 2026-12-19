@@ -832,11 +832,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                                 truncated = true
                                 break
                             }
-                            val index = line.indexOf(query, from, ignoreCase = !matchCase)
-                            if (index < 0) break
-                            matches.add(buildSearchMatch(line, index, index + query.length, lineIndex + 1))
+                            // Literal matches come from the native Rust engine when it is loaded.
+                            val range = EditorEngine.findFrom(line, query, from, matchCase) ?: break
+                            matches.add(buildSearchMatch(line, range.first, range.last + 1, lineIndex + 1))
                             total++
-                            from = index + query.length.coerceAtLeast(1)
+                            from = range.last + 1
                         }
                     }
                 }

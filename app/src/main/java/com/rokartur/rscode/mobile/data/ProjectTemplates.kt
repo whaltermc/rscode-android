@@ -211,14 +211,18 @@ object ProjectTemplates {
         "README.md" to """
             # RSCode Tour
 
-            Welcome to **RSCode for Android**. This sample project shows what the editor can do on a phone or tablet.
+            Welcome to **RSCode for Android**. This sample project shows the VS Code style workspace and the native Rust core on a phone or tablet.
 
             ## Try these steps
 
             1. Open `src/main.rs` and edit the greeting.
-            2. Press **Save** in the top bar.
-            3. Use **Search** to find `todo` across the project.
-            4. Open **Console** from the overflow menu and run `stats`.
+            2. Press **Save** in the title bar.
+            3. Open **Search** in the activity bar and find `todo` across the project.
+            4. Open **Console** in the activity bar and run `stats`.
+
+            ## How it works
+
+            Editing, smart typing, find and replace, workspace search and syntax highlighting run in the native Rust core (`librscode_core.so`), built with the Android NDK.
 
             ## Included files
 
@@ -330,7 +334,7 @@ object ProjectTemplates {
               <main class="card">
                 <p class="kicker">RSCode for Android</p>
                 <h1>Code anywhere.</h1>
-                <p>A compact editor built for touch, with Material 3 colors and a keyboard symbol bar.</p>
+                <p>A compact editor built for touch, with VS Code style chrome, a Rust core and a keyboard symbol bar.</p>
                 <button id="counter">Taps: 0</button>
               </main>
               <script src="app.js"></script>

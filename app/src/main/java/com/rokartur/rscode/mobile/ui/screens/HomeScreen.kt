@@ -4,6 +4,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,17 +19,18 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Folder
@@ -46,12 +48,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -61,25 +60,24 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.rokartur.rscode.mobile.BuildConfig
 import com.rokartur.rscode.mobile.data.ProjectSummary
 import com.rokartur.rscode.mobile.data.ProjectTemplate
 import com.rokartur.rscode.mobile.ui.AppViewModel
 import com.rokartur.rscode.mobile.ui.components.BrandMark
 import com.rokartur.rscode.mobile.ui.components.ConfirmDialog
-import com.rokartur.rscode.mobile.ui.components.EmptyState
 import com.rokartur.rscode.mobile.ui.components.relativeTime
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** VS Code style welcome page: start actions and the recent project list. */
 @Composable
 fun HomeScreen(
     vm: AppViewModel,
@@ -92,130 +90,119 @@ fun HomeScreen(
         if (uri != null) vm.openExternalProject(uri)
     }
 
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        topBar = {
-            TopAppBar(
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        BrandMark(size = 34.dp)
-                        Spacer(Modifier.width(10.dp))
-                        Column {
-                            Text(text = "RSCode", style = MaterialTheme.typography.titleLarge)
-                            Text(
-                                text = "Code anywhere",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        Surface(color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .height(38.dp)
+                    .padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                BrandMark(size = 18.dp)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "RSCode",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
-            )
+                Text(
+                    text = "   Welcome",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = "Rust core · NDK",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+            }
         }
-    ) { innerPadding ->
-        LazyColumn(
+
+        Box(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(top = innerPadding.calculateTopPadding()),
-            contentPadding = PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
-                top = 6.dp,
-                bottom = innerPadding.calculateBottomPadding() + 28.dp
-            ),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .weight(1f)
+                .fillMaxWidth()
+                .imePadding()
         ) {
-            item {
-                ContinueCard(
-                    recent = vm.projects.firstOrNull(),
-                    onOpen = { project -> vm.openProject(project) }
-                )
-            }
-
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    QuickActionCard(
-                        icon = Icons.Rounded.Add,
-                        title = "New project",
-                        subtitle = "Pick a template",
-                        filled = true,
-                        onClick = { showCreateSheet = true },
-                        modifier = Modifier.weight(1f)
-                    )
-                    QuickActionCard(
-                        icon = Icons.Rounded.FolderOpen,
-                        title = "Open folder",
-                        subtitle = "From device storage",
-                        filled = false,
-                        onClick = { folderPicker.launch(null) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Recent projects",
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f)
-                    )
-                    if (vm.projects.none { it.sample }) {
-                        TextButton(onClick = { vm.addSampleProject(openAfter = true) }) {
-                            Text("Add sample")
-                        }
-                    }
-                }
-            }
-
-            if (vm.projects.isEmpty()) {
+            LazyColumn(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .widthIn(max = 820.dp)
+                    .fillMaxSize()
+                    .navigationBarsPadding(),
+                contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 40.dp, bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                item { WelcomeHero() }
+                item { Spacer(Modifier.height(24.dp)) }
+                item { SectionLabel("START") }
                 item {
-                    Card(
-                        shape = MaterialTheme.shapes.large,
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        EmptyState(
-                            icon = Icons.Rounded.FolderOpen,
-                            title = "No projects yet",
-                            body = "Create a project from a template or open a folder on this device.",
-                            actionLabel = "New project",
-                            onAction = { showCreateSheet = true }
+                    WelcomeLink(
+                        icon = Icons.Rounded.Add,
+                        title = "New Project…",
+                        subtitle = "Pick a template. Rust is first in the list.",
+                        onClick = { showCreateSheet = true }
+                    )
+                }
+                item {
+                    WelcomeLink(
+                        icon = Icons.Rounded.FolderOpen,
+                        title = "Open Folder…",
+                        subtitle = "Work in a folder on this device",
+                        onClick = { folderPicker.launch(null) }
+                    )
+                }
+                if (vm.projects.none { it.sample }) {
+                    item {
+                        WelcomeLink(
+                            icon = Icons.Rounded.Science,
+                            title = "Open Rust Tour",
+                            subtitle = "A small Rust task list sample project",
+                            onClick = { vm.addSampleProject(openAfter = true) }
                         )
                     }
                 }
-            } else {
-                items(vm.projects, key = { it.id }) { project ->
-                    ProjectCard(
-                        project = project,
-                        onOpen = { vm.openProject(project) },
-                        onDelete = { deleteTarget = project }
+
+                item { Spacer(Modifier.height(26.dp)) }
+                item { SectionLabel("RECENT") }
+                if (vm.projects.isEmpty()) {
+                    item {
+                        Text(
+                            text = "No projects yet. Start with New Project or Open Folder.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 12.dp, horizontal = 4.dp)
+                        )
+                    }
+                } else {
+                    items(vm.projects, key = { it.id }) { project ->
+                        RecentProjectRow(
+                            project = project,
+                            onOpen = { vm.openProject(project) },
+                            onDelete = { deleteTarget = project }
+                        )
+                    }
+                }
+
+                item { Spacer(Modifier.height(28.dp)) }
+                item {
+                    Text(
+                        text = "RSCode for Android ${BuildConfig.VERSION_NAME} · Native Rust core · VS Code style UI",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Center
                     )
                 }
-            }
-
-            item {
-                Text(
-                    text = "RSCode for Android · Built with Jetpack Compose",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                )
             }
         }
     }
@@ -244,229 +231,145 @@ fun HomeScreen(
 }
 
 @Composable
-private fun ContinueCard(
-    recent: ProjectSummary?,
-    onOpen: (ProjectSummary) -> Unit
-) {
-    val container = MaterialTheme.colorScheme.primaryContainer
-    val onContainer = MaterialTheme.colorScheme.onPrimaryContainer
-    Card(
-        onClick = { recent?.let(onOpen) },
-        enabled = recent != null,
-        shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(
-            containerColor = container,
-            contentColor = onContainer,
-            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            disabledContentColor = MaterialTheme.colorScheme.onSurface
-        ),
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 178.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    Brush.linearGradient(
-                        listOf(
-                            MaterialTheme.colorScheme.primaryContainer,
-                            MaterialTheme.colorScheme.secondaryContainer
-                        )
-                    )
-                )
-                .padding(22.dp)
-        ) {
-            BrandMark(
-                size = 104.dp,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .alpha(0.90f)
-            )
-            Column(modifier = Modifier.fillMaxWidth(0.68f)) {
+private fun WelcomeHero() {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            BrandMark(size = 56.dp)
+            Spacer(Modifier.width(18.dp))
+            Column {
                 Text(
-                    text = if (recent != null) "CONTINUE CODING" else "WELCOME",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.2.sp,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f)
+                    text = "RSCode",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
-                Spacer(Modifier.height(8.dp))
                 Text(
-                    text = recent?.name ?: "Start coding on Android",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    text = "Code editing for Android, with a Rust core.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = when {
-                        recent == null -> "Create a project or open a folder to begin."
-                        recent.isExternal -> "Folder on this device · ${relativeTime(recent.lastOpened)}"
-                        recent.sample -> "Sample tour · ${relativeTime(recent.lastOpened)}"
-                        else -> "Stored in RSCode · ${relativeTime(recent.lastOpened)}"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (recent != null) {
-                    Spacer(Modifier.height(16.dp))
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(start = 16.dp, end = 12.dp, top = 9.dp, bottom = 9.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(text = "Open project", style = MaterialTheme.typography.labelLarge)
-                            Spacer(Modifier.width(4.dp))
-                            Icon(
-                                imageVector = Icons.Rounded.ArrowForward,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-                }
             }
         }
+        Spacer(Modifier.height(14.dp))
+        Text(
+            text = "A VS Code style workspace: activity bar, side bar, tabs, editor and status bar. " +
+                "Editing, find and replace, workspace search and syntax highlighting run in the native Rust core " +
+                "(librscode_core.so) built with the Android NDK.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
 @Composable
-private fun QuickActionCard(
+private fun SectionLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = 1.2.sp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
+    )
+}
+
+@Composable
+private fun WelcomeLink(
     icon: ImageVector,
     title: String,
     subtitle: String,
-    filled: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    onClick: () -> Unit
 ) {
-    Card(
-        onClick = onClick,
-        modifier = modifier.height(116.dp),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(
-            containerColor = if (filled) {
-                MaterialTheme.colorScheme.surfaceContainerHigh
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerLow
-            }
-        ),
-        border = if (filled) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            Surface(
-                shape = CircleShape,
-                color = if (filled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer,
-                contentColor = if (filled) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondaryContainer,
-                modifier = Modifier.size(38.dp)
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    modifier = Modifier.padding(8.dp)
-                )
-            }
-            Column {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(14.dp)
+        )
     }
 }
 
 @Composable
-private fun ProjectCard(
+private fun RecentProjectRow(
     project: ProjectSummary,
     onOpen: () -> Unit,
     onDelete: () -> Unit
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    Card(
+    val subtitle = when {
+        project.sample -> "Rust sample · ${relativeTime(project.lastOpened)}"
+        project.isExternal -> "Folder on this device · ${relativeTime(project.lastOpened)}"
+        else -> "Stored in RSCode · ${relativeTime(project.lastOpened)}"
+    }
+    Surface(
         onClick = onOpen,
         shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        modifier = Modifier.fillMaxWidth()
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
+                .heightIn(min = 50.dp)
+                .padding(start = 12.dp, end = 2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier.size(48.dp)
-            ) {
-                Icon(
-                    imageVector = when {
-                        project.sample -> Icons.Rounded.Science
-                        project.isExternal -> Icons.Rounded.Folder
-                        else -> Icons.Rounded.FolderOpen
-                    },
-                    contentDescription = null,
-                    tint = when {
-                        project.sample -> MaterialTheme.colorScheme.primary
-                        project.isExternal -> Color(0xFF3E86C9)
-                        else -> Color(0xFFD99527)
-                    },
-                    modifier = Modifier.padding(11.dp)
-                )
-            }
+            Icon(
+                imageVector = if (project.sample) Icons.Rounded.Science else if (project.isExternal) Icons.Rounded.Folder else Icons.Rounded.FolderOpen,
+                contentDescription = null,
+                tint = if (project.sample) MaterialTheme.colorScheme.primary else Color(0xFFDCB67A),
+                modifier = Modifier.size(20.dp)
+            )
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = project.name,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(Modifier.height(3.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (project.sample) {
-                        SmallBadge("SAMPLE")
-                        Spacer(Modifier.width(6.dp))
-                    } else if (project.isExternal) {
-                        SmallBadge("ON DEVICE")
-                        Spacer(Modifier.width(6.dp))
-                    }
-                    Text(
-                        text = relativeTime(project.lastOpened),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
             Box {
-                IconButton(onClick = { menuOpen = true }) {
+                IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(40.dp)) {
                     Icon(
                         imageVector = Icons.Rounded.MoreVert,
-                        contentDescription = "Project options for ${project.name}"
+                        contentDescription = "Project options for ${project.name}",
+                        modifier = Modifier.size(18.dp)
                     )
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
@@ -489,23 +392,6 @@ private fun ProjectCard(
     }
 }
 
-@Composable
-private fun SmallBadge(text: String) {
-    Surface(
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.6.sp,
-            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-        )
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CreateProjectSheet(
@@ -514,12 +400,16 @@ private fun CreateProjectSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var name by rememberSaveable { mutableStateOf("") }
-    var template by rememberSaveable { mutableStateOf(ProjectTemplate.WEB) }
+    var template by rememberSaveable { mutableStateOf(ProjectTemplate.RUST) }
+    val templates = remember {
+        listOf(ProjectTemplate.RUST) + ProjectTemplate.entries.filter { it != ProjectTemplate.RUST }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp)
     ) {
         Column(
             modifier = Modifier
@@ -528,20 +418,21 @@ private fun CreateProjectSheet(
                 .imePadding()
                 .padding(start = 20.dp, end = 20.dp, bottom = 22.dp)
         ) {
-            Text(text = "New project", style = MaterialTheme.typography.headlineSmall)
+            Text(text = "New project", style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(4.dp))
             Text(
                 text = "Name your project and choose a starting point.",
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(14.dp))
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
                 label = { Text("Project name") },
-                placeholder = { Text("My app") },
+                placeholder = { Text("My Rust tool") },
                 singleLine = true,
+                shape = MaterialTheme.shapes.large,
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Words,
                     autoCorrectEnabled = false,
@@ -552,11 +443,17 @@ private fun CreateProjectSheet(
                 }),
                 modifier = Modifier.fillMaxWidth()
             )
-            Spacer(Modifier.height(18.dp))
-            Text(text = "Choose a template", style = MaterialTheme.typography.titleSmall)
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = "TEMPLATE",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 1.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(8.dp))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(ProjectTemplate.entries) { option ->
+                items(templates) { option ->
                     TemplateCard(
                         template = option,
                         selected = template == option,
@@ -564,10 +461,10 @@ private fun CreateProjectSheet(
                     )
                 }
             }
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(18.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 TextButton(onClick = onDismiss) {
@@ -580,7 +477,7 @@ private fun CreateProjectSheet(
                     enabled = name.isNotBlank(),
                     modifier = Modifier
                         .weight(1f)
-                        .height(50.dp)
+                        .height(44.dp)
                 ) {
                     Text("Create project")
                 }
@@ -595,46 +492,49 @@ private fun TemplateCard(
     selected: Boolean,
     onClick: () -> Unit
 ) {
-    val badgeColor: Color = when (template) {
-        ProjectTemplate.EMPTY -> Color(0xFF7A6F6A)
-        ProjectTemplate.WEB -> Color(0xFFE57B4E)
-        ProjectTemplate.PYTHON -> Color(0xFF3C946B)
-        ProjectTemplate.RUST -> Color(0xFFF3632F)
-        ProjectTemplate.KOTLIN -> Color(0xFF7C66E8)
+    val accent: Color = when (template) {
+        ProjectTemplate.EMPTY -> Color(0xFF9E9E9E)
+        ProjectTemplate.WEB -> Color(0xFFE44D26)
+        ProjectTemplate.PYTHON -> Color(0xFF3776AB)
+        ProjectTemplate.RUST -> Color(0xFFCE422B)
+        ProjectTemplate.KOTLIN -> Color(0xFFA97BFF)
     }
     Card(
         onClick = onClick,
-        modifier = Modifier.width(164.dp),
-        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.width(154.dp),
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
             containerColor = if (selected) {
                 MaterialTheme.colorScheme.primaryContainer
             } else {
-                MaterialTheme.colorScheme.surfaceContainerHigh
+                MaterialTheme.colorScheme.surfaceContainer
             }
         ),
-        border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null
+        border = BorderStroke(
+            if (selected) 1.dp else 0.dp,
+            if (selected) MaterialTheme.colorScheme.primary else Color.Transparent
+        )
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(140.dp)
-                .padding(14.dp)
+                .height(122.dp)
+                .padding(12.dp)
         ) {
             Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = badgeColor.copy(alpha = 0.18f),
-                modifier = Modifier.height(30.dp)
+                shape = MaterialTheme.shapes.small,
+                color = accent.copy(alpha = 0.18f),
+                modifier = Modifier.height(26.dp)
             ) {
                 Box(
-                    modifier = Modifier.padding(horizontal = 9.dp),
+                    modifier = Modifier.padding(horizontal = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = template.badge,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = badgeColor
+                        color = accent
                     )
                 }
             }
@@ -645,10 +545,10 @@ private fun TemplateCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Spacer(Modifier.height(3.dp))
+            Spacer(Modifier.height(2.dp))
             Text(
                 text = template.description,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
